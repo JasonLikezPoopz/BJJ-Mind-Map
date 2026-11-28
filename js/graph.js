@@ -493,7 +493,7 @@ export class GraphView {
     this.gNodes.querySelectorAll('.path-num').forEach(x => x.remove());
     // A saved path is being shown (and no box is selected): trace it in gold, number the steps, fade the rest.
     if (!s && this.path) {
-      const { steps, edges: pathEdges } = this.path;
+      const { nodes: steps, edges: pathEdges, labels } = this.path;
       for (const e of this.edgeEls) e.path.setAttribute('class', 'edge ' + (e.family ? 'family dim' : pathEdges.has(e.from + '>' + e.to) ? 'path' : 'dim'));
       this.edgeEls.filter(e => !e.family && pathEdges.has(e.from + '>' + e.to)).forEach(e => this.gEdges.appendChild(e.path));
       for (const [key, item] of this.els) {
@@ -502,7 +502,7 @@ export class GraphView {
         item.g.classList.toggle('path', on);
         item.g.classList.toggle('dim', !on);
         if (!on) continue;
-        const nums = steps.map((id, i) => (id === key ? i + 1 : 0)).filter(Boolean).join(',');
+        const nums = (labels.get(key) || []).join(' · ');
         const r = Math.max(9, 4 + nums.length * 3.5);
         const badge = el('g', { class: 'path-num', transform: `translate(${-item.w / 2},${-item.h / 2})` }, item.g);
         el('rect', { x: -r, y: -9, width: r * 2, height: 18, rx: 9 }, badge);
@@ -542,9 +542,10 @@ export class GraphView {
     }
   }
 
-  // Show a saved path on the web (steps = ordered move ids), or pass null to clear it.
-  showPath(steps) {
-    this.path = steps && steps.length ? { steps, edges: new Set(steps.slice(1).map((id, i) => steps[i] + '>' + id)) } : null;
+  // Show a saved path on the web ({ nodes, edges: Set('a>b'), labels: Map(id → ['1A', …]) }), or pass null to clear it.
+  showPath(spec) {
+    this.path = spec && spec.nodes.length ? spec : null;
+    const steps = this.path?.nodes;
     this.selected = null;
     if (this.mode !== 'web') { this.mode = 'web'; this.rebuild({ animate: false }); }
     this.applyHighlight();

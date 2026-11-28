@@ -118,8 +118,23 @@ export function makeSeed() {
     paths: [
       {
         id: 'sample-path', name: 'Sample: Competition A-game', starred: true, created: now,
-        notes: 'Example game plan — edit it or make your own. Pull guard, break posture, hip bump when they post up, finish from mount.',
-        steps: ['standing', 'guard-pull', 'closed-guard', 'hip-bump', 'mount-top', 'armbar'],
+        notes: 'Example game plan — edit it or make your own. Each part has options A, B, C: use whichever one the roll gives you, then move on to the next part.',
+        phases: [
+          { id: 'pp1', name: 'Takedown / pull', options: [
+            { id: 'po1', steps: ['standing', 'guard-pull', 'closed-guard'] },
+            { id: 'po2', steps: ['standing', 'double-leg', 'side-top'] },
+          ] },
+          { id: 'pp2', name: 'Get on top', options: [
+            { id: 'po3', steps: ['closed-guard', 'hip-bump', 'mount-top'] },
+            { id: 'po4', steps: ['closed-guard', 'scissor', 'mount-top'] },
+            { id: 'po5', steps: ['side-top', 'kob', 'mount-top'] },
+          ] },
+          { id: 'pp3', name: 'Finish', options: [
+            { id: 'po6', steps: ['mount-top', 'armbar'] },
+            { id: 'po7', steps: ['mount-top', 'americana'] },
+            { id: 'po8', steps: ['mount-top', 'back', 'rnc'] },
+          ] },
+        ],
       },
     ],
     journal: [

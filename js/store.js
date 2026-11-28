@@ -85,7 +85,11 @@ function normalize(d) {
     name: p.name || 'Untitled path',
     notes: p.notes || '',
     starred: !!p.starred,
-    steps: (p.steps || []).filter(id => ids.has(id)),
+    // Old paths were one straight list of moves: keep them as Part 1, option A.
+    phases: (Array.isArray(p.phases) ? p.phases : (p.steps || []).length ? [{ options: [{ steps: p.steps }] }] : [{}]).map(ph => {
+      const options = (ph.options || []).map(o => ({ id: o.id || uid(), steps: (o.steps || []).filter(id => ids.has(id)) }));
+      return { id: ph.id || uid(), name: ph.name || '', options: options.length ? options : [{ id: uid(), steps: [] }] };
+    }),
     created: p.created || Date.now(),
   }));
   out.journal = (d.journal || []).map(j => ({
@@ -194,7 +198,7 @@ export function deleteNode(id) {
   data.edges = data.edges.filter(e => e.from !== id && e.to !== id);
   data.courses.forEach(c => c.chapters.forEach(ch => { ch.nodeIds = ch.nodeIds.filter(x => x !== id); }));
   data.journal.forEach(j => { j.nodeIds = j.nodeIds.filter(x => x !== id); });
-  data.paths.forEach(p => { p.steps = p.steps.filter(x => x !== id); });
+  data.paths.forEach(p => p.phases.forEach(ph => ph.options.forEach(o => { o.steps = o.steps.filter(x => x !== id); })));
   data.nodes.forEach(n => { if (n.parentId === id) n.parentId = ''; });
   delete layout[id];
   saveLayout(layout);
@@ -322,12 +326,39 @@ export const activeGoals = () => data.journal.filter(j => j.kind === 'goal' && j
 export const journalForNode = nodeId => journalSorted().filter(j => j.nodeIds.includes(nodeId));
 
 // ---------- paths (game plans) ----------
-// A path is an ordered list of moves, e.g. Standing → Guard Pull → Closed Guard → Hip Bump → Mount → Armbar.
+// A path is a game plan made of parts, in order (e.g. Takedown → Guard → Finish). Each part has
+// alternative sequences A, B, C… that take you to the next part; you only need one of them in a roll.
 // Starred paths are your main plans and are listed first.
+export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+export const newOption = () => ({ id: uid(), steps: [] });
+export const newPhase = () => ({ id: uid(), name: '', options: [newOption()] });
+// Every move in the plan, in order, without repeats.
+export const pathMoves = p => [...new Set(p.phases.flatMap(ph => ph.options.flatMap(o => o.steps)))];
+// Move → labels like "1A" (part 1, option A); several options in one part are grouped, e.g. "2AB".
+export function pathLabels(p) {
+  const m = new Map();
+  p.phases.forEach((ph, pi) => {
+    const letters = new Map();
+    ph.options.forEach((o, oi) => o.steps.forEach(id => { if (!letters.has(id)) letters.set(id, ''); if (!letters.get(id).includes(LETTERS[oi])) letters.set(id, letters.get(id) + LETTERS[oi]); }));
+    letters.forEach((ls, id) => { if (!m.has(id)) m.set(id, []); m.get(id).push(`${pi + 1}${ls}`); });
+  });
+  return m;
+}
+// Links the plan uses: step to step inside an option, and the end of each option into the start of each option in the next part.
+export function pathLinks(p) {
+  const s = new Set();
+  p.phases.forEach((ph, pi) => {
+    ph.options.forEach(o => o.steps.slice(1).forEach((id, i) => s.add(o.steps[i] + '>' + id)));
+    const next = p.phases[pi + 1];
+    if (next) ph.options.forEach(o => { const last = o.steps[o.steps.length - 1]; if (last) next.options.forEach(n => { if (n.steps[0]) s.add(last + '>' + n.steps[0]); }); });
+  });
+  return s;
+}
+export const pathOptionCount = p => p.phases.reduce((a, ph) => a + ph.options.filter(o => o.steps.length).length, 0);
 export const path = id => data.paths.find(p => p.id === id);
 export const pathsSorted = () => [...data.paths].sort((a, b) => (b.starred - a.starred) || a.created - b.created);
 export function addPath(patch = {}) {
-  const p = { id: uid(), name: 'New path', notes: '', starred: false, steps: [], created: Date.now(), ...patch };
+  const p = { id: uid(), name: 'New path', notes: '', starred: false, phases: [newPhase()], created: Date.now(), ...patch };
   data.paths.push(p);
   changed();
   return p;
@@ -340,7 +371,7 @@ export function deletePath(id) {
   data.paths = data.paths.filter(p => p.id !== id);
   changed();
 }
-export const pathsForNode = nodeId => pathsSorted().filter(p => p.steps.includes(nodeId));
+export const pathsForNode = nodeId => pathsSorted().filter(p => pathMoves(p).includes(nodeId));
 
 // ---------- backup ----------
 export function exportJSON() {

@@ -128,7 +128,7 @@ S.onChange(() => {
   else if (ui.view === 'more') renderMore();
   else if (ui.view === 'map' && graph) {
     const sp = ui.mapPath && S.path(ui.mapPath);
-    if (graph.path) graph.path = sp && sp.steps.length ? { steps: sp.steps, edges: new Set(sp.steps.slice(1).map((x, i) => sp.steps[i] + '>' + x)) } : null;
+    if (graph.path) graph.path = sp ? pathSpec(sp) : null;
     graph.rebuild({ animate: true }); updateMapCard();
   }
 });
@@ -336,7 +336,7 @@ function openNode(startId) {
         ${chapters.map(({ course, chapter }) => `<button class="row" data-act="course" data-course="${course.id}"><span class="row-main"><span class="row-title">${esc(chapter.title)}</span><span class="row-sub">${esc(course.title)}${chapter.time ? ` · @ ${esc(chapter.time)}` : ''}</span></span>${I.chev}</button>`).join('')}
       </div></section>` : ''}
       ${pathLinks.length ? `<section class="sec"><div class="sec-head"><h3>In your paths <span class="count">${pathLinks.length}</span></h3></div><div class="list">
-        ${pathLinks.map(p => `<button class="row" data-act="path" data-path="${p.id}"><span class="path-ico ${p.starred ? 'on' : ''}">${p.starred ? '★' : '↝'}</span><span class="row-main"><span class="row-title">${esc(p.name)}</span><span class="row-sub">Step ${p.steps.indexOf(n.id) + 1} of ${p.steps.length}</span></span>${I.chev}</button>`).join('')}
+        ${pathLinks.map(p => `<button class="row" data-act="path" data-path="${p.id}"><span class="path-ico ${p.starred ? 'on' : ''}">${p.starred ? '★' : '↝'}</span><span class="row-main"><span class="row-title">${esc(p.name)}</span><span class="row-sub">${pathWhere(p, n.id)}</span></span>${I.chev}</button>`).join('')}
       </div></section>` : ''}
       ${journalLinks.length ? `<section class="sec"><div class="sec-head"><h3>In your journal <span class="count">${journalLinks.length}</span></h3></div><div class="list">
         ${journalLinks.map(j => `<button class="row" data-act="entry" data-entry="${j.id}"><span class="badge" style="--c:${JKIND[j.kind].color}">${JKIND[j.kind].short}</span><span class="row-main"><span class="row-title">${esc(entryTitle(j))}</span><span class="row-sub">${fmtDate(j.date)}</span></span>${I.chev}</button>`).join('')}
@@ -599,7 +599,7 @@ function renderMap() {
     };
     graph.rebuild({ fit: true, animate: false });
     const savedPath = ui.mapPath && S.path(ui.mapPath);
-    if (savedPath && ui.mapMode === 'web' && !graph.selected) graph.showPath(savedPath.steps);
+    if (savedPath && ui.mapMode === 'web' && !graph.selected) graph.showPath(pathSpec(savedPath));
     updateMapCard();
   } else {
     graph.rebuild({ fit: false, animate: false });
@@ -657,8 +657,8 @@ function updateMapCard() {
   const shownPath = ui.mapPath && S.path(ui.mapPath);
   if (!n && shownPath && ui.mapMode === 'web') {
     card.innerHTML = `<span class="path-ico ${shownPath.starred ? 'on' : ''}">${shownPath.starred ? '★' : '↝'}</span>
-      <div class="mc-main"><div class="mc-name">${esc(shownPath.name)}</div><div class="mc-sub">${shownPath.steps.length} steps · tap a box for details</div></div>
-      <button class="btn sm primary" data-act="path-open">Steps</button>
+      <div class="mc-main"><div class="mc-name">${esc(shownPath.name)}</div><div class="mc-sub">${pathSummary(shownPath)} · tap a box for details</div></div>
+      <button class="btn sm primary" data-act="path-open">Plan</button>
       <button class="icon-btn sm" data-act="path-clear" aria-label="Stop showing path">${I.close}</button>`;
     return;
   }
@@ -858,16 +858,17 @@ function addVariation(parentId) {
 function pathsListHTML(q) {
   const paths = S.pathsSorted();
   const ql = q.toLowerCase();
-  const hit = p => !q || ql.split(/\s+/).every(w => [p.name, p.notes, ...p.steps.map(id => S.node(id)?.name || '')].join(' ').toLowerCase().includes(w));
+  const hit = p => !q || ql.split(/\s+/).every(w => [p.name, p.notes, ...p.phases.map(ph => ph.name), ...S.pathMoves(p).map(id => S.node(id)?.name || '')].join(' ').toLowerCase().includes(w));
   if (!paths.length) {
     return `<div class="empty"><p>Build your go-to sequences — like a competition A-game from the takedown to the finish. Star one to make it your main plan.</p><button class="btn primary" data-new-path>Create a path</button></div>`;
   }
   const items = paths.filter(hit);
   return `<button class="new-path" data-new-path>${I.plus}New path</button>` + (items.map(p => `
     <div class="path-card ${p.starred ? 'starred' : ''}" data-path="${p.id}" role="button" tabindex="0">
-      <div class="path-top">${p.starred ? '<span class="path-badge">★ Main plan</span>' : ''}<span class="spacer"></span><span class="row-sub">${p.steps.length} step${p.steps.length === 1 ? '' : 's'}</span><button class="icon-btn sm" data-path-menu="${p.id}" aria-label="Path options">${I.dots}</button></div>
+      <div class="path-top">${p.starred ? '<span class="path-badge">★ Main plan</span>' : ''}<span class="spacer"></span><span class="row-sub">${pathSummary(p)}</span><button class="icon-btn sm" data-path-menu="${p.id}" aria-label="Path options">${I.dots}</button></div>
       <div class="path-name">${esc(p.name)}</div>
-      ${p.steps.length ? `<div class="path-chain">${p.steps.map(id => S.node(id)).filter(Boolean).map(n => `<span class="pc-step" style="--c:${color(n.type)}">${esc(n.name)}</span>`).join('<span class="pc-arrow">→</span>')}</div>` : '<div class="row-sub">No steps yet</div>'}
+      ${S.pathMoves(p).length ? p.phases.map((ph, pi) => `<div class="pc-part"><div class="pc-part-name">${pi + 1} · ${esc(partName(ph, pi))}</div>
+        ${ph.options.filter(o => o.steps.length).map(o => `<div class="path-chain"><span class="pc-letter">${S.LETTERS[ph.options.indexOf(o)]}</span>${chainHTML(o.steps)}</div>`).join('')}</div>`).join('') : '<div class="row-sub">No moves yet</div>'}
     </div>`).join('') || `<div class="empty"><p>No paths match “${esc(q)}”.</p></div>`);
 }
 
@@ -930,27 +931,82 @@ function actionSheet(title, actions) {
   }, { className: 'compact' });
 }
 
-function addPathStep(pathId) {
+// ---------- path helpers ----------
+const partName = (ph, pi) => ph.name.trim() || `Part ${pi + 1}`;
+const chainHTML = steps => steps.map(id => S.node(id)).filter(Boolean).map(n => `<span class="pc-step" style="--c:${color(n.type)}">${esc(n.name)}</span>`).join('<span class="pc-arrow">→</span>');
+function pathSummary(p) {
+  const parts = p.phases.length, opts = S.pathOptionCount(p);
+  return `${parts} part${parts === 1 ? '' : 's'} · ${opts} option${opts === 1 ? '' : 's'}`;
+}
+function pathWhere(p, nodeId) {
+  for (const [pi, ph] of p.phases.entries()) for (const [oi, o] of ph.options.entries()) if (o.steps.includes(nodeId)) return `${partName(ph, pi)} · option ${S.LETTERS[oi]}`;
+  return '';
+}
+const pathSpec = p => ({ nodes: S.pathMoves(p), edges: S.pathLinks(p), labels: S.pathLabels(p) });
+// Edit a copy of the path's parts and save it.
+function editPhases(id, fn) {
+  const phases = JSON.parse(JSON.stringify(S.path(id).phases));
+  fn(phases);
+  S.updatePath(id, { phases });
+}
+function textPrompt({ title, value = '', placeholder = '', onSave }) {
+  openSheet((body, sheet) => {
+    body.innerHTML = `
+      <div class="sheet-head"><h3 class="head-title">${esc(title)}</h3><span class="spacer"></span><button class="icon-btn" data-close>${I.close}</button></div>
+      <label class="field"><input class="input tp" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off"></label>
+      <button class="btn primary wide" data-save>Save</button>`;
+    const inp = $('.tp', body);
+    const done = () => { onSave(inp.value.trim()); sheet.close(); };
+    setTimeout(() => inp.focus(), 320);
+    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(); } };
+    body.onclick = e => { if (e.target.closest('[data-save]')) done(); if (e.target.closest('[data-close]')) sheet.close(); };
+  }, { className: 'compact' });
+}
+
+function addPathStep(pathId, pi = 0, oi = 0) {
   const p = S.path(pathId);
-  const last = S.node(p.steps[p.steps.length - 1]);
+  const ph = p.phases[pi], o = ph.options[oi];
+  const last = S.node(o.steps[o.steps.length - 1]);
+  let suggest = [], suggestLabel = '';
+  if (last) { suggest = S.outgoing(last.id).map(e => ({ id: e.to, why: e.label })); suggestLabel = `Flows from ${last.name}`; }
+  else if (pi > 0) {
+    // First move of an option: suggest where the previous part's options end up, and what flows from there.
+    const ends = [...new Set(p.phases[pi - 1].options.map(x => x.steps[x.steps.length - 1]).filter(Boolean))];
+    suggest = [...ends.map(id => ({ id, why: 'where the last part ends' })), ...ends.flatMap(id => S.outgoing(id).map(e => ({ id: e.to, why: e.label })))];
+    suggestLabel = `Picks up from ${partName(p.phases[pi - 1], pi - 1)}`;
+  }
   openPicker({
-    title: last ? `Next step after ${last.name}` : 'First step',
+    title: last ? `Next step after ${last.name}` : `${partName(ph, pi)} · option ${S.LETTERS[oi]}: first move`,
     allowCreate: true,
-    suggest: last ? S.outgoing(last.id).map(e => ({ id: e.to, why: e.label })) : [],
-    suggestLabel: last ? `Flows from ${last.name}` : '',
+    suggest, suggestLabel,
     onPick: id => {
-      S.updatePath(pathId, { steps: [...S.path(pathId).steps, id] });
-      // Keep the map in sync: a path step implies a connection from the previous step.
+      editPhases(pathId, phs => { phs[pi].options[oi].steps.push(id); });
+      // Keep the map in sync: a step implies a connection from the previous step in the same option.
       if (last && !S.outgoing(last.id).some(e => e.to === id)) { S.addEdge(last.id, id); toast(`Also connected ${last.name} → ${S.node(id).name}`); }
     },
   });
+}
+
+function stepsHTML(o, pi, oi) {
+  const steps = o.steps.map(sid => S.node(sid));
+  return steps.map((n, i) => {
+    const prev = i > 0 ? steps[i - 1] : null;
+    const edge = prev && S.outgoing(prev.id).find(e => e.to === n.id);
+    const at = `data-p="${pi}" data-o="${oi}" data-i="${i}"`;
+    const link = !prev ? '' : edge
+      ? `<button class="path-link" data-act="edge" data-edge="${edge.id}"><span class="pl-arrow">↓</span><span class="pl-text">${edge.label ? `<span><b class="why-tag">Why</b> ${esc(edge.label)}</span>` : ''}${edge.how ? `<span><b class="how-tag">How</b> ${esc(edge.how)}</span>` : ''}${!edge.label && !edge.how ? '<span class="pl-empty">Add why / how</span>' : ''}</span></button>`
+      : `<div class="path-link missing"><span class="pl-arrow">↓</span><span class="pl-text">Not connected on your map</span><button class="link-btn" data-act="connect" ${at}>Connect</button></div>`;
+    return `${link}<div class="path-step">
+      <button class="ps-main" data-act="node" data-id="${n.id}">${dot(n.type)}<span class="row-main"><span class="row-title">${esc(n.name)}</span><span class="row-sub">${TYPES[n.type].label}</span></span></button>
+      <button class="icon-btn sm" data-act="step" ${at} aria-label="Step options">${I.dots}</button></div>`;
+  }).join('');
 }
 
 function openPath(id, isNew) {
   openSheet((body, sheet) => {
     const p = S.path(id);
     if (!p) { sheet.close(); return; }
-    const steps = p.steps.map(sid => S.node(sid));
+    const any = S.pathMoves(p).length > 0;
     body.innerHTML = `
       <div class="sheet-head">
         <span class="badge" style="--c:#ffcc4d">Path</span>
@@ -962,23 +1018,26 @@ function openPath(id, isNew) {
       </div>
       <h2 class="sheet-title">${esc(p.name)}</h2>
       ${p.starred ? '<div class="path-badge inline">★ Main plan</div>' : '<div class="row-sub">Tap ☆ to make this a main plan — main plans are listed first.</div>'}
-      <div class="btn-row"><button class="btn" data-act="map" ${p.steps.length ? '' : 'disabled'}>${I.map}Show on map</button></div>
-      <section class="sec">
-        <div class="sec-head"><h3>Steps <span class="count">${p.steps.length}</span></h3></div>
-        <div class="path-steps">
-          ${steps.map((n, i) => {
-            const prev = i > 0 ? steps[i - 1] : null;
-            const edge = prev && S.outgoing(prev.id).find(e => e.to === n.id);
-            const link = !prev ? '' : edge
-              ? `<button class="path-link" data-act="edge" data-edge="${edge.id}"><span class="pl-arrow">↓</span><span class="pl-text">${edge.label ? `<span><b class="why-tag">Why</b> ${esc(edge.label)}</span>` : ''}${edge.how ? `<span><b class="how-tag">How</b> ${esc(edge.how)}</span>` : ''}${!edge.label && !edge.how ? '<span class="pl-empty">Add why / how</span>' : ''}</span></button>`
-              : `<div class="path-link missing"><span class="pl-arrow">↓</span><span class="pl-text">Not connected on your map</span><button class="link-btn" data-act="connect" data-i="${i}">Connect</button></div>`;
-            return `${link}<div class="path-step"><span class="ps-num">${i + 1}</span>
-              <button class="ps-main" data-act="node" data-id="${n.id}">${dot(n.type)}<span class="row-main"><span class="row-title">${esc(n.name)}</span><span class="row-sub">${TYPES[n.type].label}</span></span></button>
-              <button class="icon-btn sm" data-act="step" data-i="${i}" aria-label="Step options">${I.dots}</button></div>`;
-          }).join('')}
-          <button class="btn wide add-step" data-act="add-step">${I.plus}${p.steps.length ? 'Add next step' : 'Add first step'}</button>
-        </div>
-      </section>
+      <div class="btn-row"><button class="btn" data-act="map" ${any ? '' : 'disabled'}>${I.map}Show on map</button></div>
+      <p class="hint">Each part of your game has options A, B, C… Use whichever one the roll gives you to get to the next part.</p>
+      ${p.phases.map((ph, pi) => `
+        ${pi ? '<div class="part-next">↓ then</div>' : ''}
+        <section class="path-part">
+          <div class="part-head">
+            <span class="part-num">${pi + 1}</span>
+            <button class="part-name ${ph.name.trim() ? '' : 'empty'}" data-act="part-rename" data-p="${pi}">${esc(ph.name.trim() || `Part ${pi + 1} — tap to name it`)}</button>
+            <button class="icon-btn sm" data-act="part-menu" data-p="${pi}" aria-label="Part options">${I.dots}</button>
+          </div>
+          ${ph.options.map((o, oi) => `
+            <div class="path-opt">
+              <div class="opt-head"><span class="opt-letter">${S.LETTERS[oi]}</span><span class="row-sub">${o.steps.length ? `${o.steps.length} move${o.steps.length === 1 ? '' : 's'}` : 'No moves yet'}</span><span class="spacer"></span>
+                ${ph.options.length > 1 || o.steps.length ? `<button class="icon-btn sm" data-act="opt-menu" data-p="${pi}" data-o="${oi}" aria-label="Option options">${I.dots}</button>` : ''}</div>
+              <div class="path-steps">${stepsHTML(o, pi, oi)}</div>
+              <button class="link-btn add-step" data-act="add-step" data-p="${pi}" data-o="${oi}">+ ${o.steps.length ? 'Add next move' : 'Add first move'}</button>
+            </div>`).join('')}
+          <button class="btn sm add-opt" data-act="add-opt" data-p="${pi}">${I.plus}Add option ${S.LETTERS[ph.options.length]}</button>
+        </section>`).join('')}
+      <button class="btn wide add-part" data-act="add-part">${I.plus}Add part ${p.phases.length + 1}</button>
       <section class="sec">
         <div class="sec-head"><h3>Game plan notes</h3><span class="saved">Saved</span></div>
         <textarea class="notes" rows="3" placeholder="Strategy, grips, what to do if they defend…">${esc(p.notes)}</textarea>
@@ -988,38 +1047,66 @@ function openPath(id, isNew) {
     const save = debounce(v => { S.updatePath(id, { notes: v }); saved.classList.add('show'); setTimeout(() => saved.classList.remove('show'), 1200); }, 500);
     notes.oninput = () => save(notes.value);
     notes.onblur = () => { if (notes.value !== S.path(id)?.notes) S.updatePath(id, { notes: notes.value }); };
-    if (isNew && !p.steps.length && !sheet.state.prompted) { sheet.state.prompted = true; setTimeout(() => addPathStep(id), 350); }
+    if (isNew && !any && !sheet.state.prompted) { sheet.state.prompted = true; setTimeout(() => addPathStep(id, 0, 0), 350); }
     body.onclick = e => {
       const b = e.target.closest('[data-act]');
       if (!b) return;
-      const act = b.dataset.act, i = +b.dataset.i;
+      const act = b.dataset.act, pi = +b.dataset.p, oi = +b.dataset.o, i = +b.dataset.i;
+      const ph = p.phases[pi], o = ph?.options[oi];
+      const redo = fn => { editPhases(id, fn); sheet.refresh(); };
       if (act === 'close') sheet.close();
       if (act === 'star') { S.updatePath(id, { starred: !p.starred }); sheet.refresh(); }
       if (act === 'rename') editPathName(id);
       if (act === 'node') openNode(b.dataset.id);
       if (act === 'edge') edgeActions(b.dataset.edge);
-      if (act === 'connect') { S.addEdge(p.steps[i - 1], p.steps[i]); sheet.refresh(); toast('Connected'); }
-      if (act === 'add-step') addPathStep(id);
+      if (act === 'connect') { S.addEdge(o.steps[i - 1], o.steps[i]); sheet.refresh(); toast('Connected'); }
+      if (act === 'add-step') addPathStep(id, pi, oi);
+      if (act === 'add-opt') { const oi2 = ph.options.length; redo(phs => phs[pi].options.push(S.newOption())); addPathStep(id, pi, oi2); }
+      if (act === 'add-part') { const pi2 = p.phases.length; redo(phs => phs.push(S.newPhase())); renamePart(pi2); }
+      if (act === 'part-rename') renamePart(pi);
+      if (act === 'part-menu') {
+        const moveP = dir => redo(phs => { [phs[pi], phs[pi + dir]] = [phs[pi + dir], phs[pi]]; });
+        actionSheet(partName(ph, pi), [
+          { label: 'Rename part', run: () => renamePart(pi) },
+          ...(pi > 0 ? [{ label: 'Move up', run: () => moveP(-1) }] : []),
+          ...(pi < p.phases.length - 1 ? [{ label: 'Move down', run: () => moveP(1) }] : []),
+          ...(p.phases.length > 1 ? [{ label: 'Delete part', danger: true, run: () => { if (!ph.options.some(x => x.steps.length) || confirm(`Delete “${partName(ph, pi)}” and its options?`)) redo(phs => phs.splice(pi, 1)); } }] : []),
+        ]);
+      }
+      if (act === 'opt-menu') {
+        const moveO = dir => redo(phs => { const os = phs[pi].options; [os[oi], os[oi + dir]] = [os[oi + dir], os[oi]]; });
+        actionSheet(`${partName(ph, pi)} · option ${S.LETTERS[oi]}`, [
+          ...(oi > 0 ? [{ label: 'Make this option A', run: () => redo(phs => { const os = phs[pi].options; os.unshift(...os.splice(oi, 1)); }) }] : []),
+          ...(oi > 0 ? [{ label: 'Move up', run: () => moveO(-1) }] : []),
+          ...(oi < ph.options.length - 1 ? [{ label: 'Move down', run: () => moveO(1) }] : []),
+          { label: 'Delete option', danger: true, run: () => redo(phs => { phs[pi].options.splice(oi, 1); if (!phs[pi].options.length) phs[pi].options.push(S.newOption()); }) },
+        ]);
+      }
       if (act === 'map') {
         closeAllSheets();
         ui.mapPath = id; ui.mapSelected = null; ui.mapMode = 'web'; savePrefs();
         setView('map');
         $$('#mapMode button').forEach(x => x.classList.toggle('active', x.dataset.mode === 'web'));
-        graph.showPath(S.path(id).steps);
+        graph.showPath(pathSpec(S.path(id)));
         updateMapCard();
       }
       if (act === 'step') {
-        const n = S.node(p.steps[i]);
-        const move = dir => { const s = [...p.steps]; [s[i], s[i + dir]] = [s[i + dir], s[i]]; S.updatePath(id, { steps: s }); sheet.refresh(); };
-        actionSheet(`Step ${i + 1}: ${n.name}`, [
-          ...(i > 0 ? [{ label: 'Move up', run: () => move(-1) }] : []),
-          ...(i < p.steps.length - 1 ? [{ label: 'Move down', run: () => move(1) }] : []),
+        const n = S.node(o.steps[i]);
+        const moveS = dir => redo(phs => { const s = phs[pi].options[oi].steps; [s[i], s[i + dir]] = [s[i + dir], s[i]]; });
+        actionSheet(`${S.LETTERS[oi]}${i + 1}: ${n.name}`, [
+          ...(i > 0 ? [{ label: 'Move up', run: () => moveS(-1) }] : []),
+          ...(i < o.steps.length - 1 ? [{ label: 'Move down', run: () => moveS(1) }] : []),
           { label: 'Open move', run: () => openNode(n.id) },
-          { label: 'Remove from path', danger: true, run: () => { S.updatePath(id, { steps: p.steps.filter((_, j) => j !== i) }); sheet.refresh(); } },
+          { label: 'Remove from this option', danger: true, run: () => redo(phs => phs[pi].options[oi].steps.splice(i, 1)) },
         ]);
       }
       if (act === 'delete') deletePathConfirm(id, () => sheet.close());
     };
+    function renamePart(pi) {
+      const ph = S.path(id).phases[pi];
+      textPrompt({ title: `Name part ${pi + 1}`, value: ph.name, placeholder: 'e.g. Takedown, Guard, Pass, Finish', onSave: v => redoName(pi, v) });
+    }
+    function redoName(pi, v) { editPhases(id, phs => { phs[pi].name = v; }); sheet.refresh(); }
   });
 }
 
