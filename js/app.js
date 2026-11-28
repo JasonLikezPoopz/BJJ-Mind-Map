@@ -158,6 +158,8 @@ function renderLibrary() {
     $('#libMode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ui.libMode = b.dataset.mode; savePrefs(); renderLibrary(); } });
     $('#libChips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ui.libFilter = b.dataset.f; savePrefs(); renderLibrary(); } });
     $('#libList').addEventListener('click', e => {
+      const pm = e.target.closest('[data-path-menu]');
+      if (pm) { pathMenu(pm.dataset.pathMenu); return; }
       const pathCard = e.target.closest('[data-path]');
       if (pathCard) { openPath(pathCard.dataset.path); return; }
       if (e.target.closest('[data-new-path]')) { newPath(); return; }
@@ -862,11 +864,11 @@ function pathsListHTML(q) {
   }
   const items = paths.filter(hit);
   return `<button class="new-path" data-new-path>${I.plus}New path</button>` + (items.map(p => `
-    <button class="path-card ${p.starred ? 'starred' : ''}" data-path="${p.id}">
-      <div class="path-top">${p.starred ? '<span class="path-badge">★ Main plan</span>' : ''}<span class="spacer"></span><span class="row-sub">${p.steps.length} step${p.steps.length === 1 ? '' : 's'}</span>${I.chev}</div>
+    <div class="path-card ${p.starred ? 'starred' : ''}" data-path="${p.id}" role="button" tabindex="0">
+      <div class="path-top">${p.starred ? '<span class="path-badge">★ Main plan</span>' : ''}<span class="spacer"></span><span class="row-sub">${p.steps.length} step${p.steps.length === 1 ? '' : 's'}</span><button class="icon-btn sm" data-path-menu="${p.id}" aria-label="Path options">${I.dots}</button></div>
       <div class="path-name">${esc(p.name)}</div>
       ${p.steps.length ? `<div class="path-chain">${p.steps.map(id => S.node(id)).filter(Boolean).map(n => `<span class="pc-step" style="--c:${color(n.type)}">${esc(n.name)}</span>`).join('<span class="pc-arrow">→</span>')}</div>` : '<div class="row-sub">No steps yet</div>'}
-    </button>`).join('') || `<div class="empty"><p>No paths match “${esc(q)}”.</p></div>`);
+    </div>`).join('') || `<div class="empty"><p>No paths match “${esc(q)}”.</p></div>`);
 }
 
 function newPath() {
@@ -896,6 +898,22 @@ function editPathName(id, after) {
       if (e.target.closest('[data-save]')) save();
     };
   }, { className: 'compact' });
+}
+
+function deletePathConfirm(id, after) {
+  const p = S.path(id);
+  if (!p || !confirm(`Delete path “${p.name}”? Your moves and connections stay.`)) return;
+  if (ui.mapPath === id) { ui.mapPath = null; savePrefs(); }
+  S.deletePath(id); toast('Path deleted'); after?.();
+}
+
+function pathMenu(id) {
+  const p = S.path(id);
+  actionSheet(p.name, [
+    { label: p.starred ? '☆ Remove from main plans' : '★ Make a main plan', run: () => S.updatePath(id, { starred: !p.starred }) },
+    { label: 'Rename', run: () => editPathName(id) },
+    { label: 'Delete path', danger: true, run: () => deletePathConfirm(id) },
+  ]);
 }
 
 function actionSheet(title, actions) {
@@ -939,6 +957,7 @@ function openPath(id, isNew) {
         <span class="spacer"></span>
         <button class="icon-btn" data-act="star" aria-label="Main plan">${p.starred ? I.starOn : I.star}</button>
         <button class="icon-btn" data-act="rename" aria-label="Rename">${I.edit}</button>
+        <button class="icon-btn" data-act="delete" aria-label="Delete path">${I.trash}</button>
         <button class="icon-btn" data-act="close" aria-label="Close">${I.close}</button>
       </div>
       <h2 class="sheet-title">${esc(p.name)}</h2>
@@ -999,7 +1018,7 @@ function openPath(id, isNew) {
           { label: 'Remove from path', danger: true, run: () => { S.updatePath(id, { steps: p.steps.filter((_, j) => j !== i) }); sheet.refresh(); } },
         ]);
       }
-      if (act === 'delete') { if (confirm(`Delete path “${p.name}”? Your moves and connections stay.`)) { if (ui.mapPath === id) { ui.mapPath = null; savePrefs(); } S.deletePath(id); sheet.close(); toast('Path deleted'); } }
+      if (act === 'delete') deletePathConfirm(id, () => sheet.close());
     };
   });
 }
