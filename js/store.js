@@ -102,6 +102,7 @@ function normalize(d) {
     nextFocus: j.nextFocus || '',
     feel: Math.max(0, Math.min(5, +j.feel || 0)),
     nodeIds: (j.nodeIds || []).filter(id => ids.has(id)),
+    goalIds: j.goalIds || [],
     created: j.created || Date.now(),
     // goals only
     targetDate: /^\d{4}-\d{2}-\d{2}$/.test(j.targetDate || '') ? j.targetDate : '',
@@ -109,6 +110,9 @@ function normalize(d) {
     doneAt: j.doneAt || 0,
     steps: (j.steps || []).map(s => ({ id: s.id || uid(), text: s.text || '', done: !!s.done })),
   }));
+  // lessons/rolls can be tagged with the goals they worked on
+  const goals = new Set(out.journal.filter(j => j.kind === 'goal').map(j => j.id));
+  out.journal.forEach(j => { j.goalIds = j.kind === 'goal' ? [] : [...new Set(j.goalIds)].filter(g => goals.has(g)); });
   return out;
 }
 
@@ -292,7 +296,7 @@ export function journalSorted(kind) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
 }
 export function addEntry(kind, patch = {}) {
-  const j = { id: uid(), kind, date: today(), title: '', coach: '', school: '', body: '', partner: '', worked: '', struggled: '', nextFocus: '', feel: 0, nodeIds: [], created: Date.now(), targetDate: '', status: 'active', doneAt: 0, steps: [], ...patch };
+  const j = { id: uid(), kind, date: today(), title: '', coach: '', school: '', body: '', partner: '', worked: '', struggled: '', nextFocus: '', feel: 0, nodeIds: [], goalIds: [], created: Date.now(), targetDate: '', status: 'active', doneAt: 0, steps: [], ...patch };
   data.journal.push(j);
   changed();
   return j;
@@ -303,6 +307,7 @@ export function updateEntry(id, patch) {
 }
 export function deleteEntry(id) {
   data.journal = data.journal.filter(j => j.id !== id);
+  data.journal.forEach(j => { if (j.goalIds?.includes(id)) j.goalIds = j.goalIds.filter(g => g !== id); });
   changed();
 }
 // Schools you've logged, most recently used first (for autocomplete and as the default for new entries).
@@ -311,6 +316,9 @@ export function schools() {
   journalSorted().forEach(j => { const s = j.school.trim(); if (s) seen.add(s); });
   return [...seen];
 }
+// Lessons and rolls tagged as working on a goal, newest first.
+export const sessionsForGoal = goalId => journalSorted().filter(j => j.goalIds?.includes(goalId));
+export const activeGoals = () => data.journal.filter(j => j.kind === 'goal' && j.status !== 'done').sort((a, b) => a.created - b.created);
 export const journalForNode = nodeId => journalSorted().filter(j => j.nodeIds.includes(nodeId));
 
 // ---------- paths (game plans) ----------

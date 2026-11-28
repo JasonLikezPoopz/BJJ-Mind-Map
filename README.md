@@ -16,7 +16,7 @@ A phone-first web app for organizing your Brazilian Jiu-Jitsu game. Add it to yo
 - **Journal**, in three sections:
   - **Lessons**: what you learned in class (date, school, coach, topic, notes), linked to the moves it covered.
   - **Rolling**: reflections after sparring, covering which school and who you rolled with, how it felt (1–5), what worked, where you struggled or got caught, and a focus for next time. Your latest focus stays pinned at the top.
-  - **Goals**: set goals with an optional target date (with a countdown, plus a warning when it's overdue), a why/details note, a checklist of milestones with a progress bar, and linked moves. Tick a goal off when you achieve it and it moves to the Achieved list.
+  - **Goals**: what you're working on, like "work on guard retention". Each goal has focus notes, a checklist of milestones with a progress bar, linked moves and an optional target date. Tag lessons and rolls with the goals they worked on (the 🎯 Working on chips), and each goal keeps a training log showing how many sessions you've put in and when you last worked on it. You can also log a lesson or roll straight from a goal. Tick a goal off when you've got it and it moves to the Achieved list.
   - Every move's detail screen lists the journal entries that mention it.
 - **Courses**: track instructionals, split them into chapters with timestamps, tick chapters off and link each one to the moves it teaches.
 - **Backup to iCloud**: one tap saves a backup file to iCloud Drive through the share sheet (always the same file name, so each backup replaces the last), and the app reminds you when you have changes that are not backed up yet (daily, every 3 days, weekly, or never).

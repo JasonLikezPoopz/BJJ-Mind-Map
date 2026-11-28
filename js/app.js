@@ -1072,6 +1072,7 @@ function renderJournalList() {
       <div class="j-title">${esc(entryTitle(j))}</div>
       ${j.kind === 'lesson' && j.coach ? `<div class="row-sub">with ${esc(j.coach)}</div>` : ''}${j.kind === 'roll' && j.partner && j.title ? `<div class="row-sub">with ${esc(j.partner)}</div>` : ''}
       ${preview}
+      ${j.goalIds.length ? `<div class="chip-wrap j-moves">${j.goalIds.map(gid => S.entry(gid)).filter(Boolean).map(g => `<span class="goal-chip tiny on">🎯 ${esc(entryTitle(g))}</span>`).join('')}</div>` : ''}
       ${moves.length ? `<div class="chip-wrap j-moves">${moves.map(n => `<span class="mchip tiny" style="--c:${color(n.type)}">${esc(n.name)}</span>`).join('')}</div>` : ''}
     </button>`;
   }
@@ -1086,6 +1087,12 @@ function newEntry(kind) {
 }
 
 // ---------- Goals ----------
+const daysAgoText = iso => { const d = -daysUntil(iso); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
+function sessionsLine(g) {
+  const ss = S.sessionsForGoal(g.id);
+  if (!ss.length) return g.status === 'done' ? '' : 'No sessions logged yet';
+  return `${ss.length} session${ss.length === 1 ? '' : 's'} · last ${daysAgoText(ss[0].date)}`;
+}
 const daysUntil = iso => Math.round((parseDate(iso) - parseDate(S.today())) / 86400000);
 function dueText(g) {
   if (!g.targetDate) return '';
@@ -1107,6 +1114,7 @@ function goalCard(g) {
     <button class="goal-check" data-goal-toggle="${g.id}" aria-label="${g.status === 'done' ? 'Mark as not achieved' : 'Mark as achieved'}">${I.check}</button>
     <button class="goal-main" data-entry="${g.id}">
       <div class="j-title">${esc(entryTitle(g))}</div>
+      ${sessionsLine(g) ? `<div class="row-sub goal-sessions">🎯 ${sessionsLine(g)}</div>` : ''}
       ${g.status === 'done' ? `<div class="row-sub">Achieved ${g.doneAt ? new Date(g.doneAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : ''}</div>` : g.targetDate ? `<div class="row-sub">${dueText(g)}</div>` : ''}
       ${pr.total ? `<div class="progress"><span style="width:${pr.pct}%"></span></div><div class="row-sub">${pr.done} of ${pr.total} milestones</div>` : ''}
       ${moves.length ? `<div class="chip-wrap j-moves">${moves.map(n => `<span class="mchip tiny" style="--c:${color(n.type)}">${esc(n.name)}</span>`).join('')}</div>` : ''}
@@ -1116,7 +1124,7 @@ function goalCard(g) {
 
 function goalsListHTML(all, items, q) {
   if (!all.length) {
-    return `<div class="empty"><p>Set goals for your training — a competition, a new technique, your next stripe — and break them into milestones.</p><button class="btn primary" data-new-entry>Add a goal</button></div>`;
+    return `<div class="empty"><p>Set what you're working on — like “work on guard retention” or “get better at passing half guard”. Break it into milestones, then tag your lessons and rolls with it to see how often you're putting in the work.</p><button class="btn primary" data-new-entry>Add a goal</button></div>`;
   }
   if (!items.length) return `<div class="empty"><p>No goals match “${esc(q)}”.</p></div>`;
   // Active: soonest target date first (no date last). Achieved: most recent first.
@@ -1141,18 +1149,19 @@ function openGoal(id, isNew) {
     if (!g) { sheet.close(); return; }
     const pr = goalProgress(g);
     const doneG = g.status === 'done';
+    const sessions = S.sessionsForGoal(id);
     body.innerHTML = `
       <div class="sheet-head">
         <span class="badge" style="--c:${JKIND.goal.color}">${doneG ? 'Achieved' : 'Goal'}</span>
         <span class="spacer"></span><span class="saved">Saved</span>
         <button class="icon-btn" data-act="close" aria-label="Done">${I.close}</button>
       </div>
-      <label class="field"><span>Goal</span><input class="input" data-f="title" value="${esc(g.title)}" placeholder="e.g. Win my first competition, get my blue belt" autocomplete="off"></label>
+      <label class="field"><span>Goal</span><input class="input" data-f="title" value="${esc(g.title)}" placeholder="e.g. Work on guard retention" autocomplete="off"></label>
       <div class="field-row">
         <label class="field" style="width:160px"><span>Target date <em>(optional)</em></span><input class="input" type="date" data-f="targetDate" value="${esc(g.targetDate)}"></label>
         <div class="field grow"><span>&nbsp;</span><div class="row-sub due-line">${dueText(g) || 'No deadline'}</div></div>
       </div>
-      <label class="field"><span>Why it matters / details</span><textarea data-f="body" rows="3" placeholder="What does success look like? Why do you want it?">${esc(g.body)}</textarea></label>
+      <label class="field"><span>What I'm focusing on</span><textarea data-f="body" rows="3" placeholder="Why it matters, key details to think about, what good looks like…">${esc(g.body)}</textarea></label>
       <div class="field"><span>Milestones ${pr.total ? `<em>— ${pr.done} of ${pr.total} done</em>` : ''}</span>
         ${pr.total ? `<div class="progress"><span style="width:${pr.pct}%"></span></div>` : ''}
         <div class="list milestones">${g.steps.map(s => `<div class="chapter ${s.done ? 'done' : ''}">
@@ -1160,13 +1169,17 @@ function openGoal(id, isNew) {
             <span class="ch-main"><span class="row-title">${esc(s.text)}</span></span>
             <button class="icon-btn sm" data-act="step-del" data-step="${s.id}" aria-label="Remove">${I.close}</button>
           </div>`).join('')}
-          <div class="milestone-add"><input class="input new-step" placeholder="Add a milestone, e.g. drill it 50 times" autocomplete="off"><button class="btn sm" data-act="step-add">Add</button></div>
+          <div class="milestone-add"><input class="input new-step" placeholder="Add a milestone, e.g. don't get passed for a full round" autocomplete="off"><button class="btn sm" data-act="step-add">Add</button></div>
         </div>
       </div>
       <div class="field"><span>Moves</span><div class="chip-wrap">
         ${g.nodeIds.map(nid => { const n = S.node(nid); return n ? `<span class="mchip removable" style="--c:${color(n.type)}"><button data-act="node" data-id="${n.id}">${esc(n.name)}</button><button class="x" data-act="unlink" data-id="${n.id}" aria-label="Unlink">×</button></span>` : ''; }).join('')}
         <button class="mchip add" data-act="link">+ Link move</button>
       </div></div>
+      <div class="field"><span>Training log ${sessions.length ? `<em>— ${sessions.length} session${sessions.length === 1 ? '' : 's'}</em>` : ''}</span>
+        <div class="list">${sessions.map(j => `<button class="row" data-act="entry" data-entry="${j.id}"><span class="badge" style="--c:${JKIND[j.kind].color}">${JKIND[j.kind].short}</span><span class="row-main"><span class="row-title">${esc(entryTitle(j))}</span><span class="row-sub">${fmtDate(j.date)}${j.kind === 'roll' && j.worked.trim() ? ` · ✓ ${esc(j.worked)}` : ''}</span></span>${I.chev}</button>`).join('') || `<p class="hint">Lessons and rolls you tag with this goal show up here.</p>`}</div>
+        <div class="btn-row"><button class="btn sm" data-act="log" data-kind="lesson">+ Lesson</button><button class="btn sm" data-act="log" data-kind="roll">+ Roll reflection</button></div>
+      </div>
       <button class="btn ${doneG ? '' : 'primary'} wide" data-act="achieve">${doneG ? 'Mark as not achieved' : '🎉 Mark as achieved'}</button>
       <button class="btn wide" data-act="close">Done</button>
       <button class="btn danger wide" data-act="delete">${I.trash}Delete goal</button>`;
@@ -1201,6 +1214,8 @@ function openGoal(id, isNew) {
       if (act === 'step-toggle') { save(); S.updateEntry(id, { steps: g.steps.map(s => (s.id === b.dataset.step ? { ...s, done: !s.done } : s)) }); sheet.refresh(); }
       if (act === 'step-del') { save(); S.updateEntry(id, { steps: g.steps.filter(s => s.id !== b.dataset.step) }); sheet.refresh(); }
       if (act === 'achieve') { save(); toggleGoal(id); sheet.refresh(); }
+      if (act === 'entry') { save(); openEntry(b.dataset.entry, false, { onClose: () => sheet.refresh() }); }
+      if (act === 'log') { save(); const j = S.addEntry(b.dataset.kind, { school: S.schools()[0] || '', goalIds: [id] }); openEntry(j.id, true, { onClose: () => sheet.refresh() }); }
       if (act === 'node') { save(); openNode(b.dataset.id); }
       if (act === 'unlink') { save(); S.updateEntry(id, { nodeIds: g.nodeIds.filter(x => x !== b.dataset.id) }); sheet.refresh(); }
       if (act === 'link') { save(); openPicker({ title: 'Link a move to this goal', exclude: new Set(g.nodeIds), onPick: nid => S.updateEntry(id, { nodeIds: [...S.entry(id).nodeIds, nid] }) }); }
@@ -1215,7 +1230,15 @@ function openGoal(id, isNew) {
   });
 }
 
-function openEntry(id, isNew) {
+// "Working on" chips: tap an active goal to tag this lesson/roll with it.
+function goalsField(j) {
+  const goals = S.activeGoals();
+  j.goalIds.forEach(gid => { const g = S.entry(gid); if (g && !goals.includes(g)) goals.push(g); });
+  if (!goals.length) return '';
+  return `<div class="field"><span>🎯 Working on</span><div class="chip-wrap">${goals.map(g => `<button class="goal-chip ${j.goalIds.includes(g.id) ? 'on' : ''}" data-act="goal" data-id="${g.id}">${j.goalIds.includes(g.id) ? '✓ ' : ''}${esc(entryTitle(g))}</button>`).join('')}</div></div>`;
+}
+
+function openEntry(id, isNew, opts = {}) {
   if (S.entry(id)?.kind === 'goal') return openGoal(id, isNew);
   openSheet((body, sheet) => {
     const j = S.entry(id);
@@ -1248,6 +1271,7 @@ function openEntry(id, isNew) {
         ${j.nodeIds.map(nid => { const n = S.node(nid); return n ? `<span class="mchip removable" style="--c:${color(n.type)}"><button data-act="node" data-id="${n.id}">${esc(n.name)}</button><button class="x" data-act="unlink" data-id="${n.id}" aria-label="Unlink">×</button></span>` : ''; }).join('')}
         <button class="mchip add" data-act="link">+ Link move</button>
       </div></div>
+      ${goalsField(j)}
       <button class="btn primary wide" data-act="close">Done</button>
       <button class="btn danger wide" data-act="delete">${I.trash}Delete entry</button>`;
 
@@ -1269,6 +1293,7 @@ function openEntry(id, isNew) {
       if (!b) return;
       const act = b.dataset.act;
       if (act === 'close') { save(); sheet.close(); }
+      if (act === 'goal') { save(); const gid = b.dataset.id; S.updateEntry(id, { goalIds: j.goalIds.includes(gid) ? j.goalIds.filter(x => x !== gid) : [...j.goalIds, gid] }); sheet.refresh(); }
       if (act === 'feel') { save(); const v = +b.dataset.v; S.updateEntry(id, { feel: v === j.feel ? 0 : v }); sheet.refresh(); }
       if (act === 'node') { save(); openNode(b.dataset.id); }
       if (act === 'unlink') { save(); S.updateEntry(id, { nodeIds: j.nodeIds.filter(x => x !== b.dataset.id) }); sheet.refresh(); }
@@ -1283,6 +1308,7 @@ function openEntry(id, isNew) {
       // Throw away a brand-new entry that was never filled in.
       const j = S.entry(id);
       if (isNew && j && ![j.title, j.coach, j.body, j.partner, j.worked, j.struggled, j.nextFocus].some(x => x.trim()) && !j.nodeIds.length && !j.feel) S.deleteEntry(id);
+      opts.onClose?.();
     },
   });
 }

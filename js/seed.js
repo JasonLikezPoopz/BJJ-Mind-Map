@@ -124,14 +124,14 @@ export function makeSeed() {
     ],
     journal: [
       {
-        id: 'sample-goal', kind: 'goal', date: isoDaysAgo(3), title: 'Sample: Hit the hip bump sweep in live rolls', targetDate: isoDaysAgo(-30),
-        body: 'It is the first sweep in my competition plan, so I want it to work against resisting partners.',
+        id: 'sample-goal', kind: 'goal', date: isoDaysAgo(3), title: 'Sample: Work on guard retention',
+        body: 'Stop getting passed so easily. Frame first, keep my knees and elbows connected, and recover guard before they settle.',
         steps: [
-          { id: 'gs1', text: 'Drill 50 reps with a partner', done: true },
-          { id: 'gs2', text: 'Hit it in positional sparring', done: false },
-          { id: 'gs3', text: 'Hit it in a live roll', done: false },
+          { id: 'gs1', text: 'Drill shrimps and frames every warm-up', done: true },
+          { id: 'gs2', text: 'Survive a 3-minute guard-passing round without getting passed', done: false },
+          { id: 'gs3', text: 'Recover guard from side control in a live roll', done: false },
         ],
-        nodeIds: ['hip-bump', 'closed-guard'], created: now - 3,
+        nodeIds: ['frame-reguard', 'side-bottom', 'open-guard'], created: now - 3,
       },
       {
         id: 'sample-lesson', kind: 'lesson', date: isoDaysAgo(2), title: 'Sample: Armbar from closed guard', coach: 'Example coach', school: 'Example Academy',
@@ -142,7 +142,7 @@ export function makeSeed() {
         id: 'sample-roll', kind: 'roll', date: isoDaysAgo(1), title: 'Sample: Open mat', partner: 'Training partner', school: 'Example Academy',
         worked: 'Hit the hip bump twice when they posted up.', struggled: 'Kept getting stuck under side control — framed too late.',
         nextFocus: 'Frame early from bottom side control and recover guard.', feel: 4,
-        nodeIds: ['hip-bump', 'side-bottom', 'frame-reguard'], created: now - 1,
+        nodeIds: ['hip-bump', 'side-bottom', 'frame-reguard'], goalIds: ['sample-goal'], created: now - 1,
       },
     ],
     courses: [

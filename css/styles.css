@@ -272,6 +272,11 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
 .goal-card.done .j-title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
 .goal-main { flex: 1; min-width: 0; text-align: left; display: block; }
 .goal-main .j-title { margin-top: 2px; }
+.goal-chip { border: 1.5px solid #3ddc97; color: #3ddc97; background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
+.goal-chip.on { background: color-mix(in srgb, #3ddc97 20%, transparent); }
+.goal-chip.tiny { padding: 2px 8px; font-size: 12px; border-width: 1px; }
+.goal-sessions { color: #3ddc97; }
+.btn-row { display: flex; gap: 8px; margin-top: 8px; }
 .goal-card .progress span, .milestones + .progress span { background: #3ddc97; }
 .field .progress span { background: #3ddc97; }
 .overdue { color: var(--danger); font-weight: 600; }
