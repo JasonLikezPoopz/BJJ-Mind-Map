@@ -1029,6 +1029,8 @@ function renderJournal() {
     $('#jSearch').addEventListener('input', e => { ui.journalQuery = e.target.value; renderJournalList(); });
     $('#jKind').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ui.journalKind = b.dataset.kind; savePrefs(); renderJournal(); } });
     $('#jList').addEventListener('click', e => {
+      const fx = e.target.closest('[data-focus]');
+      if (fx) { const id = fx.dataset.focus; openFocus.has(id) ? openFocus.delete(id) : openFocus.add(id); fx.classList.toggle('open'); return; }
       const gt = e.target.closest('[data-goal-toggle]');
       if (gt) { toggleGoal(gt.dataset.goalToggle); return; }
       const c = e.target.closest('[data-entry]');
@@ -1107,6 +1109,8 @@ function goalProgress(g) {
   return { total, done, pct: g.status === 'done' ? 100 : total ? Math.round((done / total) * 100) : 0 };
 }
 
+// Goals whose focus notes are expanded in the list (tap the notes to toggle).
+const openFocus = new Set();
 function goalCard(g) {
   const pr = goalProgress(g);
   const moves = g.nodeIds.map(id => S.node(id)).filter(Boolean);
@@ -1114,7 +1118,7 @@ function goalCard(g) {
     <button class="goal-check" data-goal-toggle="${g.id}" aria-label="${g.status === 'done' ? 'Mark as not achieved' : 'Mark as achieved'}">${I.check}</button>
     <button class="goal-main" data-entry="${g.id}">
       <div class="j-title">${esc(entryTitle(g))}</div>
-      ${g.body.trim() ? `<p class="j-preview goal-focus">${esc(g.body)}</p>` : ''}
+      ${g.body.trim() ? `<span class="j-preview goal-focus ${openFocus.has(g.id) ? 'open' : ''}" data-focus="${g.id}">${esc(g.body)}</span>` : ''}
       ${sessionsLine(g) ? `<div class="row-sub goal-sessions">🎯 ${sessionsLine(g)}</div>` : ''}
       ${g.status === 'done' ? `<div class="row-sub">Achieved ${g.doneAt ? new Date(g.doneAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : ''}</div>` : g.targetDate ? `<div class="row-sub">${dueText(g)}</div>` : ''}
       ${pr.total ? `<div class="progress"><span style="width:${pr.pct}%"></span></div><div class="row-sub">${pr.done} of ${pr.total} milestones</div>` : ''}
