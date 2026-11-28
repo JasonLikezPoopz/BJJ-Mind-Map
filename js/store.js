@@ -90,7 +90,7 @@ function normalize(d) {
   }));
   out.journal = (d.journal || []).map(j => ({
     id: j.id || uid(),
-    kind: j.kind === 'roll' ? 'roll' : 'lesson',
+    kind: ['roll', 'goal'].includes(j.kind) ? j.kind : 'lesson',
     date: /^\d{4}-\d{2}-\d{2}$/.test(j.date || '') ? j.date : today(),
     title: j.title || '',
     coach: j.coach || '',
@@ -103,6 +103,11 @@ function normalize(d) {
     feel: Math.max(0, Math.min(5, +j.feel || 0)),
     nodeIds: (j.nodeIds || []).filter(id => ids.has(id)),
     created: j.created || Date.now(),
+    // goals only
+    targetDate: /^\d{4}-\d{2}-\d{2}$/.test(j.targetDate || '') ? j.targetDate : '',
+    status: j.status === 'done' ? 'done' : 'active',
+    doneAt: j.doneAt || 0,
+    steps: (j.steps || []).map(s => ({ id: s.id || uid(), text: s.text || '', done: !!s.done })),
   }));
   return out;
 }
@@ -287,7 +292,7 @@ export function journalSorted(kind) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
 }
 export function addEntry(kind, patch = {}) {
-  const j = { id: uid(), kind, date: today(), title: '', coach: '', school: '', body: '', partner: '', worked: '', struggled: '', nextFocus: '', feel: 0, nodeIds: [], created: Date.now(), ...patch };
+  const j = { id: uid(), kind, date: today(), title: '', coach: '', school: '', body: '', partner: '', worked: '', struggled: '', nextFocus: '', feel: 0, nodeIds: [], created: Date.now(), targetDate: '', status: 'active', doneAt: 0, steps: [], ...patch };
   data.journal.push(j);
   changed();
   return j;

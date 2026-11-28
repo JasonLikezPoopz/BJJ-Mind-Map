@@ -265,6 +265,21 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
 .action.cancel { margin-top: 10px; border-radius: var(--radius); color: var(--text); }
 
 /* ---------- journal ---------- */
+.goal-card { display: flex; align-items: flex-start; gap: 12px; background: var(--card); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
+.goal-check { width: 28px; height: 28px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--faint); display: flex; align-items: center; justify-content: center; color: transparent; flex: none; }
+.goal-check svg { width: 16px; height: 16px; }
+.goal-card.done .goal-check { background: #34c759; border-color: #34c759; color: #fff; }
+.goal-card.done .j-title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.goal-main { flex: 1; min-width: 0; text-align: left; display: block; }
+.goal-main .j-title { margin-top: 2px; }
+.goal-card .progress span, .milestones + .progress span { background: #3ddc97; }
+.field .progress span { background: #3ddc97; }
+.overdue { color: var(--danger); font-weight: 600; }
+.due-soon { color: var(--out); font-weight: 600; }
+.due-line { padding-top: 12px; }
+.milestones { margin-top: 6px; }
+.milestone-add { display: flex; gap: 8px; padding: 8px 10px; align-items: center; }
+.milestone-add .input { padding: 8px 10px; }
 .j-card { display: block; width: 100%; text-align: left; background: var(--card); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 10px; }
 .j-top { display: flex; align-items: center; gap: 6px; min-height: 18px; }
 .j-date { font-size: 13px; font-weight: 700; color: var(--muted); flex: none; }

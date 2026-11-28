@@ -13,9 +13,10 @@ A phone-first web app for organizing your Brazilian Jiu-Jitsu game. Add it to yo
   - **Max**: follows every chain to the end. Everything that eventually leads into the move is shown above it and everything that can follow is shown below, as an indented tree. Each move appears once, so loops like armbar ⇄ triangle don't repeat.
 - **Move details**: flows in and out (each connection has a **Why** note such as *they posture up*, shown on the map, and a **How** note for the details), notes, clips, and the course chapters that cover the move.
 - **Clips**: paste a YouTube, BJJ Fanatics, Submeta or any other link, with an optional timestamp. YouTube clips play inside the app starting at the timestamp. BJJ Fanatics and Submeta don't allow embedding, so those open in their own site or app.
-- **Journal**, in two sections:
+- **Journal**, in three sections:
   - **Lessons**: what you learned in class (date, school, coach, topic, notes), linked to the moves it covered.
   - **Rolling**: reflections after sparring, covering which school and who you rolled with, how it felt (1–5), what worked, where you struggled or got caught, and a focus for next time. Your latest focus stays pinned at the top.
+  - **Goals**: set goals with an optional target date (with a countdown, plus a warning when it's overdue), a why/details note, a checklist of milestones with a progress bar, and linked moves. Tick a goal off when you achieve it and it moves to the Achieved list.
   - Every move's detail screen lists the journal entries that mention it.
 - **Courses**: track instructionals, split them into chapters with timestamps, tick chapters off and link each one to the moves it teaches.
 - **Backup to iCloud**: one tap saves a backup file to iCloud Drive through the share sheet (always the same file name, so each backup replaces the last), and the app reminds you when you have changes that are not backed up yet (daily, every 3 days, weekly, or never).

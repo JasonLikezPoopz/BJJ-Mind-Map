@@ -124,6 +124,16 @@ export function makeSeed() {
     ],
     journal: [
       {
+        id: 'sample-goal', kind: 'goal', date: isoDaysAgo(3), title: 'Sample: Hit the hip bump sweep in live rolls', targetDate: isoDaysAgo(-30),
+        body: 'It is the first sweep in my competition plan, so I want it to work against resisting partners.',
+        steps: [
+          { id: 'gs1', text: 'Drill 50 reps with a partner', done: true },
+          { id: 'gs2', text: 'Hit it in positional sparring', done: false },
+          { id: 'gs3', text: 'Hit it in a live roll', done: false },
+        ],
+        nodeIds: ['hip-bump', 'closed-guard'], created: now - 3,
+      },
+      {
         id: 'sample-lesson', kind: 'lesson', date: isoDaysAgo(2), title: 'Sample: Armbar from closed guard', coach: 'Example coach', school: 'Example Academy',
         body: 'Break posture first — pull them down before swinging the leg.\nPinch knees together and lift the hips; thumb up on their wrist.\nIf they stack, switch to the triangle.',
         nodeIds: ['armbar', 'closed-guard', 'triangle'], created: now - 2,
