@@ -858,7 +858,7 @@ function addVariation(parentId) {
 function pathsListHTML(q) {
   const paths = S.pathsSorted();
   const ql = q.toLowerCase();
-  const hit = p => !q || ql.split(/\s+/).every(w => [p.name, p.notes, ...p.phases.map(ph => ph.name), ...S.pathMoves(p).map(id => S.node(id)?.name || '')].join(' ').toLowerCase().includes(w));
+  const hit = p => !q || ql.split(/\s+/).every(w => [p.name, p.notes, ...p.phases.flatMap(ph => [ph.name, ...ph.options.map(o => o.name)]), ...S.pathMoves(p).map(id => S.node(id)?.name || '')].join(' ').toLowerCase().includes(w));
   if (!paths.length) {
     return `<div class="empty"><p>Build your go-to sequences — like a competition A-game from the takedown to the finish. Star one to make it your main plan.</p><button class="btn primary" data-new-path>Create a path</button></div>`;
   }
@@ -868,7 +868,7 @@ function pathsListHTML(q) {
       <div class="path-top">${p.starred ? '<span class="path-badge">★ Main plan</span>' : ''}<span class="spacer"></span><span class="row-sub">${pathSummary(p)}</span><button class="icon-btn sm" data-path-menu="${p.id}" aria-label="Path options">${I.dots}</button></div>
       <div class="path-name">${esc(p.name)}</div>
       ${S.pathMoves(p).length ? p.phases.map((ph, pi) => `<div class="pc-part"><div class="pc-part-name">${pi + 1} · ${esc(partName(ph, pi))}</div>
-        ${ph.options.filter(o => o.steps.length).map(o => `<div class="path-chain"><span class="pc-letter">${S.LETTERS[ph.options.indexOf(o)]}</span>${chainHTML(o.steps)}</div>`).join('')}</div>`).join('') : '<div class="row-sub">No moves yet</div>'}
+        ${ph.options.filter(o => o.steps.length).map(o => `<div class="path-chain"><span class="pc-letter">${S.LETTERS[ph.options.indexOf(o)]}</span>${o.name.trim() ? `<span class="pc-opt-name">${esc(o.name)}:</span>` : ''}${chainHTML(o.steps)}</div>`).join('')}</div>`).join('') : '<div class="row-sub">No moves yet</div>'}
     </div>`).join('') || `<div class="empty"><p>No paths match “${esc(q)}”.</p></div>`);
 }
 
@@ -939,7 +939,7 @@ function pathSummary(p) {
   return `${parts} part${parts === 1 ? '' : 's'} · ${opts} option${opts === 1 ? '' : 's'}`;
 }
 function pathWhere(p, nodeId) {
-  for (const [pi, ph] of p.phases.entries()) for (const [oi, o] of ph.options.entries()) if (o.steps.includes(nodeId)) return `${partName(ph, pi)} · option ${S.LETTERS[oi]}`;
+  for (const [pi, ph] of p.phases.entries()) for (const [oi, o] of ph.options.entries()) if (o.steps.includes(nodeId)) return `${partName(ph, pi)} · option ${S.LETTERS[oi]}${o.name.trim() ? ` (${o.name.trim()})` : ''}`;
   return '';
 }
 const pathSpec = p => ({ nodes: S.pathMoves(p), edges: S.pathLinks(p), labels: S.pathLabels(p) });
@@ -1030,8 +1030,8 @@ function openPath(id, isNew) {
           </div>
           ${ph.options.map((o, oi) => `
             <div class="path-opt">
-              <div class="opt-head"><span class="opt-letter">${S.LETTERS[oi]}</span><span class="row-sub">${o.steps.length ? `${o.steps.length} move${o.steps.length === 1 ? '' : 's'}` : 'No moves yet'}</span><span class="spacer"></span>
-                ${ph.options.length > 1 || o.steps.length ? `<button class="icon-btn sm" data-act="opt-menu" data-p="${pi}" data-o="${oi}" aria-label="Option options">${I.dots}</button>` : ''}</div>
+              <div class="opt-head"><span class="opt-letter">${S.LETTERS[oi]}</span><button class="opt-name ${o.name.trim() ? '' : 'empty'}" data-act="opt-rename" data-p="${pi}" data-o="${oi}">${o.name.trim() ? esc(o.name) : 'Name this option'}<span class="row-sub">${o.steps.length ? `${o.steps.length} move${o.steps.length === 1 ? '' : 's'}` : 'No moves yet'}</span></button>
+                <button class="icon-btn sm" data-act="opt-menu" data-p="${pi}" data-o="${oi}" aria-label="Option options">${I.dots}</button></div>
               <div class="path-steps">${stepsHTML(o, pi, oi)}</div>
               <button class="link-btn add-step" data-act="add-step" data-p="${pi}" data-o="${oi}">+ ${o.steps.length ? 'Add next move' : 'Add first move'}</button>
             </div>`).join('')}
@@ -1064,6 +1064,7 @@ function openPath(id, isNew) {
       if (act === 'add-opt') { const oi2 = ph.options.length; redo(phs => phs[pi].options.push(S.newOption())); addPathStep(id, pi, oi2); }
       if (act === 'add-part') { const pi2 = p.phases.length; redo(phs => phs.push(S.newPhase())); renamePart(pi2); }
       if (act === 'part-rename') renamePart(pi);
+      if (act === 'opt-rename') renameOpt(pi, oi);
       if (act === 'part-menu') {
         const moveP = dir => redo(phs => { [phs[pi], phs[pi + dir]] = [phs[pi + dir], phs[pi]]; });
         actionSheet(partName(ph, pi), [
@@ -1075,7 +1076,8 @@ function openPath(id, isNew) {
       }
       if (act === 'opt-menu') {
         const moveO = dir => redo(phs => { const os = phs[pi].options; [os[oi], os[oi + dir]] = [os[oi + dir], os[oi]]; });
-        actionSheet(`${partName(ph, pi)} · option ${S.LETTERS[oi]}`, [
+        actionSheet(`${partName(ph, pi)} · option ${S.LETTERS[oi]}${o.name.trim() ? ` — ${o.name.trim()}` : ''}`, [
+          { label: 'Rename option', run: () => renameOpt(pi, oi) },
           ...(oi > 0 ? [{ label: 'Make this option A', run: () => redo(phs => { const os = phs[pi].options; os.unshift(...os.splice(oi, 1)); }) }] : []),
           ...(oi > 0 ? [{ label: 'Move up', run: () => moveO(-1) }] : []),
           ...(oi < ph.options.length - 1 ? [{ label: 'Move down', run: () => moveO(1) }] : []),
@@ -1105,6 +1107,10 @@ function openPath(id, isNew) {
     function renamePart(pi) {
       const ph = S.path(id).phases[pi];
       textPrompt({ title: `Name part ${pi + 1}`, value: ph.name, placeholder: 'e.g. Takedown, Guard, Pass, Finish', onSave: v => redoName(pi, v) });
+    }
+    function renameOpt(pi, oi) {
+      const o = S.path(id).phases[pi].options[oi];
+      textPrompt({ title: `Name option ${S.LETTERS[oi]}`, value: o.name, placeholder: 'e.g. If they posture up, Wrestle-up, Safe option', onSave: v => { editPhases(id, phs => { phs[pi].options[oi].name = v; }); sheet.refresh(); } });
     }
     function redoName(pi, v) { editPhases(id, phs => { phs[pi].name = v; }); sheet.refresh(); }
   });

@@ -121,11 +121,11 @@ export function makeSeed() {
         notes: 'Example game plan — edit it or make your own. Each part has options A, B, C: use whichever one the roll gives you, then move on to the next part.',
         phases: [
           { id: 'pp1', name: 'Takedown / pull', options: [
-            { id: 'po1', steps: ['standing', 'guard-pull', 'closed-guard'] },
-            { id: 'po2', steps: ['standing', 'double-leg', 'side-top'] },
+            { id: 'po1', name: 'Pull guard', steps: ['standing', 'guard-pull', 'closed-guard'] },
+            { id: 'po2', name: 'Wrestle', steps: ['standing', 'double-leg', 'side-top'] },
           ] },
           { id: 'pp2', name: 'Get on top', options: [
-            { id: 'po3', steps: ['closed-guard', 'hip-bump', 'mount-top'] },
+            { id: 'po3', name: 'They posture up', steps: ['closed-guard', 'hip-bump', 'mount-top'] },
             { id: 'po4', steps: ['closed-guard', 'scissor', 'mount-top'] },
             { id: 'po5', steps: ['side-top', 'kob', 'mount-top'] },
           ] },

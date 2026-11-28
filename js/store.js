@@ -87,7 +87,7 @@ function normalize(d) {
     starred: !!p.starred,
     // Old paths were one straight list of moves: keep them as Part 1, option A.
     phases: (Array.isArray(p.phases) ? p.phases : (p.steps || []).length ? [{ options: [{ steps: p.steps }] }] : [{}]).map(ph => {
-      const options = (ph.options || []).map(o => ({ id: o.id || uid(), steps: (o.steps || []).filter(id => ids.has(id)) }));
+      const options = (ph.options || []).map(o => ({ id: o.id || uid(), name: o.name || '', steps: (o.steps || []).filter(id => ids.has(id)) }));
       return { id: ph.id || uid(), name: ph.name || '', options: options.length ? options : [{ id: uid(), steps: [] }] };
     }),
     created: p.created || Date.now(),
@@ -330,7 +330,7 @@ export const journalForNode = nodeId => journalSorted().filter(j => j.nodeIds.in
 // alternative sequences A, B, C… that take you to the next part; you only need one of them in a roll.
 // Starred paths are your main plans and are listed first.
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-export const newOption = () => ({ id: uid(), steps: [] });
+export const newOption = () => ({ id: uid(), name: '', steps: [] });
 export const newPhase = () => ({ id: uid(), name: '', options: [newOption()] });
 // Every move in the plan, in order, without repeats.
 export const pathMoves = p => [...new Set(p.phases.flatMap(ph => ph.options.flatMap(o => o.steps)))];
