@@ -1114,6 +1114,7 @@ function goalCard(g) {
     <button class="goal-check" data-goal-toggle="${g.id}" aria-label="${g.status === 'done' ? 'Mark as not achieved' : 'Mark as achieved'}">${I.check}</button>
     <button class="goal-main" data-entry="${g.id}">
       <div class="j-title">${esc(entryTitle(g))}</div>
+      ${g.body.trim() ? `<p class="j-preview goal-focus">${esc(g.body)}</p>` : ''}
       ${sessionsLine(g) ? `<div class="row-sub goal-sessions">🎯 ${sessionsLine(g)}</div>` : ''}
       ${g.status === 'done' ? `<div class="row-sub">Achieved ${g.doneAt ? new Date(g.doneAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : ''}</div>` : g.targetDate ? `<div class="row-sub">${dueText(g)}</div>` : ''}
       ${pr.total ? `<div class="progress"><span style="width:${pr.pct}%"></span></div><div class="row-sub">${pr.done} of ${pr.total} milestones</div>` : ''}

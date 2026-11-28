@@ -276,6 +276,7 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
 .goal-chip.on { background: color-mix(in srgb, #3ddc97 20%, transparent); }
 .goal-chip.tiny { padding: 2px 8px; font-size: 12px; border-width: 1px; }
 .goal-sessions { color: #3ddc97; }
+.goal-focus { margin: 2px 0 4px; }
 .btn-row { display: flex; gap: 8px; margin-top: 8px; }
 .goal-card .progress span, .milestones + .progress span { background: #3ddc97; }
 .field .progress span { background: #3ddc97; }
