@@ -293,6 +293,15 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
 .goal-check svg { width: 16px; height: 16px; }
 .goal-card.done .goal-check { background: #34c759; border-color: #34c759; color: #fff; }
 .goal-card.done .j-title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.goal-menu { margin: -4px -8px 0 0; flex: none; }
+.goal-prio { margin-bottom: 4px; }
+.log-row { display: flex; align-items: center; border-bottom: 0.5px solid var(--line); padding-right: 6px; }
+.list > .log-row:last-child { border-bottom: 0; }
+.log-row .row { border-bottom: 0; flex: 1; min-width: 0; padding-left: 8px; }
+.log-rank { width: 22px; height: 22px; margin-left: 10px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #0e2a1d; background: #3ddc97; }
+.log-focus { font-weight: 600; }
+.log-row .row-sub { white-space: normal; }
+.log-hint { margin: 0 0 8px; }
 .goal-main { flex: 1; min-width: 0; text-align: left; display: block; }
 .goal-main .j-title { margin-top: 2px; }
 .goal-chip { border: 1.5px solid #3ddc97; color: #3ddc97; background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; }

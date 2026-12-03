@@ -1143,6 +1143,8 @@ function renderJournal() {
     $('#jList').addEventListener('click', e => {
       const fx = e.target.closest('[data-focus]');
       if (fx) { const id = fx.dataset.focus; openFocus.has(id) ? openFocus.delete(id) : openFocus.add(id); fx.classList.toggle('open'); return; }
+      const gm = e.target.closest('[data-goal-menu]');
+      if (gm) { goalMenu(gm.dataset.goalMenu); return; }
       const gt = e.target.closest('[data-goal-toggle]');
       if (gt) { toggleGoal(gt.dataset.goalToggle); return; }
       const c = e.target.closest('[data-entry]');
@@ -1205,7 +1207,8 @@ const daysAgoText = iso => { const d = -daysUntil(iso); return d <= 0 ? 'today' 
 function sessionsLine(g) {
   const ss = S.sessionsForGoal(g.id);
   if (!ss.length) return g.status === 'done' ? '' : 'No sessions logged yet';
-  return `${ss.length} session${ss.length === 1 ? '' : 's'} · last ${daysAgoText(ss[0].date)}`;
+  const latest = ss.reduce((a, j) => (j.date > a ? j.date : a), ss[0].date);
+  return `${ss.length} session${ss.length === 1 ? '' : 's'} · last ${daysAgoText(latest)}`;
 }
 const daysUntil = iso => Math.round((parseDate(iso) - parseDate(S.today())) / 86400000);
 function dueText(g) {
@@ -1236,6 +1239,7 @@ function goalCard(g) {
       ${pr.total ? `<div class="progress"><span style="width:${pr.pct}%"></span></div><div class="row-sub">${pr.done} of ${pr.total} milestones</div>` : ''}
       ${moves.length ? `<div class="chip-wrap j-moves">${moves.map(n => `<span class="mchip tiny" style="--c:${color(n.type)}">${esc(n.name)}</span>`).join('')}</div>` : ''}
     </button>
+    <button class="icon-btn sm goal-menu" data-goal-menu="${g.id}" aria-label="Goal options">${I.dots}</button>
   </div>`;
 }
 
@@ -1246,11 +1250,26 @@ function goalsListHTML(all, items, q) {
   if (!items.length) return `<div class="empty"><p>No goals match “${esc(q)}”.</p></div>`;
   // Active: soonest target date first (no date last). Achieved: most recent first.
   const active = items.filter(g => g.status !== 'done').sort((a, b) => (a.targetDate || '9999').localeCompare(b.targetDate || '9999') || a.created - b.created);
+  const primary = active.filter(g => g.priority !== 'secondary'), secondary = active.filter(g => g.priority === 'secondary');
   const done = items.filter(g => g.status === 'done').sort((a, b) => b.doneAt - a.doneAt);
   let html = '';
-  if (active.length) html += `<h4 class="group-head">Active<span class="count">${active.length}</span></h4>${active.map(goalCard).join('')}`;
+  if (primary.length) html += `<h4 class="group-head">★ Primary<span class="count">${primary.length}</span></h4>${primary.map(goalCard).join('')}`;
+  if (secondary.length) html += `<h4 class="group-head">Secondary<span class="count">${secondary.length}</span></h4>${secondary.map(goalCard).join('')}`;
   if (done.length) html += `<h4 class="group-head">Achieved<span class="count">${done.length}</span></h4>${done.map(goalCard).join('')}`;
   return html;
+}
+
+function setPriority(id, priority) {
+  S.updateEntry(id, { priority });
+  toast(priority === 'primary' ? 'Moved to Primary' : 'Moved to Secondary');
+}
+function goalMenu(id) {
+  const g = S.entry(id), done = g.status === 'done';
+  actionSheet(entryTitle(g), [
+    ...(done ? [] : [g.priority === 'secondary' ? { label: '★ Move to Primary', run: () => setPriority(id, 'primary') } : { label: 'Move to Secondary', run: () => setPriority(id, 'secondary') }]),
+    { label: done ? 'Mark as not achieved' : '🎉 Mark as achieved', run: () => toggleGoal(id) },
+    { label: 'Open goal', run: () => openGoal(id) },
+  ]);
 }
 
 function toggleGoal(id) {
@@ -1273,6 +1292,7 @@ function openGoal(id, isNew) {
         <span class="spacer"></span><span class="saved">Saved</span>
         <button class="icon-btn" data-act="close" aria-label="Done">${I.close}</button>
       </div>
+      ${doneG ? '' : `<div class="seg goal-prio"><button data-prio="primary" class="${g.priority !== 'secondary' ? 'active' : ''}">★ Primary</button><button data-prio="secondary" class="${g.priority === 'secondary' ? 'active' : ''}">Secondary</button></div>`}
       <label class="field"><span>Goal</span><input class="input" data-f="title" value="${esc(g.title)}" placeholder="e.g. Work on guard retention" autocomplete="off"></label>
       <div class="field-row">
         <label class="field" style="width:160px"><span>Target date <em>(optional)</em></span><input class="input" type="date" data-f="targetDate" value="${esc(g.targetDate)}"></label>
@@ -1294,7 +1314,15 @@ function openGoal(id, isNew) {
         <button class="mchip add" data-act="link">+ Link move</button>
       </div></div>
       <div class="field"><span>Training log ${sessions.length ? `<em>— ${sessions.length} session${sessions.length === 1 ? '' : 's'}</em>` : ''}</span>
-        <div class="list">${sessions.map(j => `<button class="row" data-act="entry" data-entry="${j.id}"><span class="badge" style="--c:${JKIND[j.kind].color}">${JKIND[j.kind].short}</span><span class="row-main"><span class="row-title">${esc(entryTitle(j))}</span><span class="row-sub">${fmtDate(j.date)}${j.kind === 'roll' && j.worked.trim() ? ` · ✓ ${esc(j.worked)}` : ''}</span></span>${I.chev}</button>`).join('') || `<p class="hint">Lessons and rolls you tag with this goal show up here.</p>`}</div>
+        ${sessions.length > 1 ? '<p class="hint log-hint">Most important first. Tap ⋯ to change the order.</p>' : ''}
+        <div class="list">${sessions.map((j, i) => {
+          // Roll reflections lead with their "focus for next time"; the session title becomes the subtext.
+          const focus = j.kind === 'roll' && j.nextFocus.trim();
+          return `<div class="log-row"><span class="log-rank">${i + 1}</span><button class="row" data-act="entry" data-entry="${j.id}"><span class="badge" style="--c:${JKIND[j.kind].color}">${JKIND[j.kind].short}</span><span class="row-main">
+            <span class="row-title ${focus ? 'log-focus' : ''}">${esc(focus || entryTitle(j))}</span>
+            <span class="row-sub">${focus ? `${esc(entryTitle(j))} · ` : ''}${fmtDate(j.date)}</span></span></button>
+            ${sessions.length > 1 ? `<button class="icon-btn sm" data-act="log-menu" data-i="${i}" aria-label="Reorder">${I.dots}</button>` : ''}</div>`;
+        }).join('') || `<p class="hint">Lessons and rolls you tag with this goal show up here.</p>`}</div>
         <div class="btn-row"><button class="btn sm" data-act="log" data-kind="lesson">+ Lesson</button><button class="btn sm" data-act="log" data-kind="roll">+ Roll reflection</button></div>
       </div>
       <button class="btn ${doneG ? '' : 'primary'} wide" data-act="achieve">${doneG ? 'Mark as not achieved' : '🎉 Mark as achieved'}</button>
@@ -1323,6 +1351,8 @@ function openGoal(id, isNew) {
     if (isNew && !sheet.state.focused) { sheet.state.focused = true; setTimeout(() => $('[data-f=title]', body)?.focus(), 320); }
 
     body.onclick = e => {
+      const pb = e.target.closest('[data-prio]');
+      if (pb) { save(); S.updateEntry(id, { priority: pb.dataset.prio }); sheet.refresh(); return; }
       const b = e.target.closest('[data-act]');
       if (!b) return;
       const act = b.dataset.act;
@@ -1331,6 +1361,16 @@ function openGoal(id, isNew) {
       if (act === 'step-toggle') { save(); S.updateEntry(id, { steps: g.steps.map(s => (s.id === b.dataset.step ? { ...s, done: !s.done } : s)) }); sheet.refresh(); }
       if (act === 'step-del') { save(); S.updateEntry(id, { steps: g.steps.filter(s => s.id !== b.dataset.step) }); sheet.refresh(); }
       if (act === 'achieve') { save(); toggleGoal(id); sheet.refresh(); }
+      if (act === 'log-menu') {
+        const i = +b.dataset.i, ids = sessions.map(j => j.id);
+        const put = to => { const [x] = ids.splice(i, 1); ids.splice(to, 0, x); S.updateEntry(id, { logOrder: ids }); sheet.refresh(); };
+        const j = sessions[i];
+        actionSheet(j.kind === 'roll' && j.nextFocus.trim() ? j.nextFocus.trim() : entryTitle(j), [
+          ...(i > 0 ? [{ label: 'Move to top', run: () => put(0) }, { label: 'Move up', run: () => put(i - 1) }] : []),
+          ...(i < ids.length - 1 ? [{ label: 'Move down', run: () => put(i + 1) }, { label: 'Move to bottom', run: () => put(ids.length - 1) }] : []),
+          { label: 'Open entry', run: () => openEntry(j.id, false, { onClose: () => sheet.refresh() }) },
+        ]);
+      }
       if (act === 'entry') { save(); openEntry(b.dataset.entry, false, { onClose: () => sheet.refresh() }); }
       if (act === 'log') { save(); const j = S.addEntry(b.dataset.kind, { school: S.schools()[0] || '', goalIds: [id] }); openEntry(j.id, true, { onClose: () => sheet.refresh() }); }
       if (act === 'node') { save(); openNode(b.dataset.id); }

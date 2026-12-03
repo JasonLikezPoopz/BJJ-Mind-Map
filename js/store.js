@@ -112,6 +112,8 @@ function normalize(d) {
     targetDate: /^\d{4}-\d{2}-\d{2}$/.test(j.targetDate || '') ? j.targetDate : '',
     status: j.status === 'done' ? 'done' : 'active',
     doneAt: j.doneAt || 0,
+    priority: j.priority === 'secondary' ? 'secondary' : 'primary',
+    logOrder: Array.isArray(j.logOrder) ? j.logOrder : [],
     steps: (j.steps || []).map(s => ({ id: s.id || uid(), text: s.text || '', done: !!s.done })),
   }));
   // lessons/rolls can be tagged with the goals they worked on
@@ -300,7 +302,7 @@ export function journalSorted(kind) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
 }
 export function addEntry(kind, patch = {}) {
-  const j = { id: uid(), kind, date: today(), title: '', coach: '', school: '', body: '', partner: '', worked: '', struggled: '', nextFocus: '', feel: 0, nodeIds: [], goalIds: [], created: Date.now(), targetDate: '', status: 'active', doneAt: 0, steps: [], ...patch };
+  const j = { id: uid(), kind, date: today(), title: '', coach: '', school: '', body: '', partner: '', worked: '', struggled: '', nextFocus: '', feel: 0, nodeIds: [], goalIds: [], created: Date.now(), targetDate: '', status: 'active', doneAt: 0, steps: [], priority: 'primary', logOrder: [], ...patch };
   data.journal.push(j);
   changed();
   return j;
@@ -321,7 +323,13 @@ export function schools() {
   return [...seen];
 }
 // Lessons and rolls tagged as working on a goal, newest first.
-export const sessionsForGoal = goalId => journalSorted().filter(j => j.goalIds?.includes(goalId));
+// In the goal's chosen order (most important first). Sessions you haven't placed yet go on top, newest first.
+export function sessionsForGoal(goalId) {
+  const all = journalSorted().filter(j => j.goalIds?.includes(goalId));
+  const order = entry(goalId)?.logOrder || [];
+  const rank = id => { const i = order.indexOf(id); return i < 0 ? -1 : i; };
+  return all.map((j, i) => ({ j, i, r: rank(j.id) })).sort((a, b) => (a.r - b.r) || (a.i - b.i)).map(x => x.j);
+}
 export const activeGoals = () => data.journal.filter(j => j.kind === 'goal' && j.status !== 'done').sort((a, b) => a.created - b.created);
 export const journalForNode = nodeId => journalSorted().filter(j => j.nodeIds.includes(nodeId));
 
