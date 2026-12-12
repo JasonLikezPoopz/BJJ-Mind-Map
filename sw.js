@@ -1,9 +1,9 @@
 // Offline support: network-first for the app's own files (so updates show up), cache fallback when offline.
-const CACHE = 'bjj-mind-map-v30';
+const CACHE = 'bjj-mind-map-v31';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/styles.css',
   'js/app.js', 'js/store.js', 'js/graph.js', 'js/clips.js', 'js/seed.js',
-  'icons/alps-touch-180.png', 'icons/alps-192.png', 'icons/alps-512.png',
+  'icons/kawaii-touch-180.png', 'icons/kawaii-192.png', 'icons/kawaii-512.png',
 ];
 
 self.addEventListener('install', e => {
