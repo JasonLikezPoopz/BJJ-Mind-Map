@@ -1286,6 +1286,16 @@ function openGoal(id, isNew) {
     const pr = goalProgress(g);
     const doneG = g.status === 'done';
     const sessions = S.sessionsForGoal(id);
+    const otherSet = new Set(g.logOther);
+    const main = sessions.filter(j => !otherSet.has(j.id)), other = sessions.filter(j => otherSet.has(j.id));
+    // Roll reflections lead with their "focus for next time"; the session title becomes the subtext.
+    const logRow = (j, rank, menuAttrs) => {
+      const focus = j.kind === 'roll' && j.nextFocus.trim();
+      return `<div class="log-row">${rank ? `<span class="log-rank">${rank}</span>` : '<span class="log-rank off"></span>'}<button class="row" data-act="entry" data-entry="${j.id}"><span class="badge" style="--c:${JKIND[j.kind].color}">${JKIND[j.kind].short}</span><span class="row-main">
+        <span class="row-title ${focus ? 'log-focus' : ''}">${esc(focus || entryTitle(j))}</span>
+        <span class="row-sub">${focus ? `${esc(entryTitle(j))} · ` : ''}${fmtDate(j.date)}</span></span></button>
+        <button class="icon-btn sm" ${menuAttrs} aria-label="Options">${I.dots}</button></div>`;
+    };
     body.innerHTML = `
       <div class="sheet-head">
         <span class="badge" style="--c:${JKIND.goal.color}">${doneG ? 'Achieved' : 'Goal'}</span>
@@ -1314,15 +1324,10 @@ function openGoal(id, isNew) {
         <button class="mchip add" data-act="link">+ Link move</button>
       </div></div>
       <div class="field"><span>Training log ${sessions.length ? `<em>— ${sessions.length} session${sessions.length === 1 ? '' : 's'}</em>` : ''}</span>
-        ${sessions.length > 1 ? '<p class="hint log-hint">Most important first. Tap ⋯ to change the order.</p>' : ''}
-        <div class="list">${sessions.map((j, i) => {
-          // Roll reflections lead with their "focus for next time"; the session title becomes the subtext.
-          const focus = j.kind === 'roll' && j.nextFocus.trim();
-          return `<div class="log-row"><span class="log-rank">${i + 1}</span><button class="row" data-act="entry" data-entry="${j.id}"><span class="badge" style="--c:${JKIND[j.kind].color}">${JKIND[j.kind].short}</span><span class="row-main">
-            <span class="row-title ${focus ? 'log-focus' : ''}">${esc(focus || entryTitle(j))}</span>
-            <span class="row-sub">${focus ? `${esc(entryTitle(j))} · ` : ''}${fmtDate(j.date)}</span></span></button>
-            ${sessions.length > 1 ? `<button class="icon-btn sm" data-act="log-menu" data-i="${i}" aria-label="Reorder">${I.dots}</button>` : ''}</div>`;
-        }).join('') || `<p class="hint">Lessons and rolls you tag with this goal show up here.</p>`}</div>
+        ${main.length > 1 ? '<p class="hint log-hint">Most important first. Tap ⋯ to reorder or move one to Other.</p>' : ''}
+        <div class="list">${main.map((j, i) => logRow(j, i + 1, `data-act="log-menu" data-i="${i}"`)).join('') || `<p class="hint">${other.length ? 'Everything is in Other.' : 'Lessons and rolls you tag with this goal show up here.'}</p>`}</div>
+        ${other.length ? `<button class="log-other-toggle" data-act="log-other">${sheet.state.showOther ? '▾' : '▸'} Other <span class="count">${other.length}</span></button>
+          ${sheet.state.showOther ? `<div class="list log-other">${other.map(j => logRow(j, '', `data-act="log-other-menu" data-entry="${j.id}"`)).join('')}</div>` : ''}` : ''}
         <div class="btn-row"><button class="btn sm" data-act="log" data-kind="lesson">+ Lesson</button><button class="btn sm" data-act="log" data-kind="roll">+ Roll reflection</button></div>
       </div>
       <button class="btn ${doneG ? '' : 'primary'} wide" data-act="achieve">${doneG ? 'Mark as not achieved' : '🎉 Mark as achieved'}</button>
@@ -1361,13 +1366,27 @@ function openGoal(id, isNew) {
       if (act === 'step-toggle') { save(); S.updateEntry(id, { steps: g.steps.map(s => (s.id === b.dataset.step ? { ...s, done: !s.done } : s)) }); sheet.refresh(); }
       if (act === 'step-del') { save(); S.updateEntry(id, { steps: g.steps.filter(s => s.id !== b.dataset.step) }); sheet.refresh(); }
       if (act === 'achieve') { save(); toggleGoal(id); sheet.refresh(); }
+      const logLabel = j => (j.kind === 'roll' && j.nextFocus.trim() ? j.nextFocus.trim() : entryTitle(j));
       if (act === 'log-menu') {
-        const i = +b.dataset.i, ids = sessions.map(j => j.id);
-        const put = to => { const [x] = ids.splice(i, 1); ids.splice(to, 0, x); S.updateEntry(id, { logOrder: ids }); sheet.refresh(); };
-        const j = sessions[i];
-        actionSheet(j.kind === 'roll' && j.nextFocus.trim() ? j.nextFocus.trim() : entryTitle(j), [
+        const i = +b.dataset.i, ids = main.map(j => j.id);
+        const put = to => { const [x] = ids.splice(i, 1); ids.splice(to, 0, x); S.updateEntry(id, { logOrder: [...ids, ...other.map(j => j.id)] }); sheet.refresh(); };
+        const j = main[i];
+        actionSheet(logLabel(j), [
           ...(i > 0 ? [{ label: 'Move to top', run: () => put(0) }, { label: 'Move up', run: () => put(i - 1) }] : []),
           ...(i < ids.length - 1 ? [{ label: 'Move down', run: () => put(i + 1) }, { label: 'Move to bottom', run: () => put(ids.length - 1) }] : []),
+          { label: 'Move to Other', run: () => { S.updateEntry(id, { logOther: [...S.entry(id).logOther, j.id] }); toast('Moved to Other'); sheet.refresh(); } },
+          { label: 'Open entry', run: () => openEntry(j.id, false, { onClose: () => sheet.refresh() }) },
+        ]);
+      }
+      if (act === 'log-other') { sheet.state.showOther = !sheet.state.showOther; sheet.refresh(); }
+      if (act === 'log-other-menu') {
+        const j = S.entry(b.dataset.entry);
+        actionSheet(logLabel(j), [
+          { label: 'Move back to the main list', run: () => {
+            // Comes back at the bottom of the main list.
+            const ids = [...main.map(x => x.id), j.id, ...other.filter(x => x.id !== j.id).map(x => x.id)];
+            S.updateEntry(id, { logOther: S.entry(id).logOther.filter(x => x !== j.id), logOrder: ids }); sheet.refresh();
+          } },
           { label: 'Open entry', run: () => openEntry(j.id, false, { onClose: () => sheet.refresh() }) },
         ]);
       }

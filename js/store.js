@@ -114,6 +114,7 @@ function normalize(d) {
     doneAt: j.doneAt || 0,
     priority: j.priority === 'secondary' ? 'secondary' : 'primary',
     logOrder: Array.isArray(j.logOrder) ? j.logOrder : [],
+    logOther: Array.isArray(j.logOther) ? j.logOther : [],  // training-log sessions moved out of the way into "Other"
     steps: (j.steps || []).map(s => ({ id: s.id || uid(), text: s.text || '', done: !!s.done })),
   }));
   // lessons/rolls can be tagged with the goals they worked on
@@ -302,7 +303,7 @@ export function journalSorted(kind) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
 }
 export function addEntry(kind, patch = {}) {
-  const j = { id: uid(), kind, date: today(), title: '', coach: '', school: '', body: '', partner: '', worked: '', struggled: '', nextFocus: '', feel: 0, nodeIds: [], goalIds: [], created: Date.now(), targetDate: '', status: 'active', doneAt: 0, steps: [], priority: 'primary', logOrder: [], ...patch };
+  const j = { id: uid(), kind, date: today(), title: '', coach: '', school: '', body: '', partner: '', worked: '', struggled: '', nextFocus: '', feel: 0, nodeIds: [], goalIds: [], created: Date.now(), targetDate: '', status: 'active', doneAt: 0, steps: [], priority: 'primary', logOrder: [], logOther: [], ...patch };
   data.journal.push(j);
   changed();
   return j;

@@ -302,6 +302,9 @@ textarea { resize: vertical; min-height: 90px; line-height: 1.45; }
 .log-focus { font-weight: 600; }
 .log-row .row-sub { white-space: normal; }
 .log-hint { margin: 0 0 8px; }
+.log-rank.off { background: transparent; }
+.log-other-toggle { display: flex; align-items: center; gap: 8px; margin: 12px 4px 6px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.log-other { opacity: .75; }
 .goal-main { flex: 1; min-width: 0; text-align: left; display: block; }
 .goal-main .j-title { margin-top: 2px; }
 .goal-chip { border: 1.5px solid #3ddc97; color: #3ddc97; background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; }
